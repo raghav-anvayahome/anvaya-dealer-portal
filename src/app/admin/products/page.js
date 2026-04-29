@@ -6,6 +6,45 @@ import AdminHeader from '@/components/AdminHeader';
 
 const CATEGORY_ORDER = ['sofas', 'chairs', 'dining', 'beds', 'mattresses', 'storage'];
 
+const CATEGORY_CODES = {
+  sofas:      'SF',
+  chairs:     'CH',
+  dining:     'DN',
+  beds:       'BD',
+  mattresses: 'MT',
+  storage:    'ST',
+};
+
+const CATEGORY_ICONS = {
+  sofas:      '🛋️',
+  chairs:     '🪑',
+  dining:     '🍽️',
+  beds:       '🛏️',
+  mattresses: '🛏️',
+  storage:    '🗄️',
+};
+
+function generateSku(name, category, existingSkus) {
+  const code = CATEGORY_CODES[category] || category.slice(0, 2).toUpperCase();
+  const slug = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  const base = `AH-${code}-${slug}`;
+  if (!existingSkus.has(base)) return base;
+  let n = 2;
+  while (existingSkus.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+const inputStyle = {
+  width: '100%', padding: '10px 14px', border: '1px solid rgba(27,35,84,0.3)',
+  borderRadius: 8, fontFamily: 'inherit', fontSize: 14,
+  background: '#FDFAF4', color: '#0D1533', boxSizing: 'border-box',
+};
+
+const labelStyle = {
+  display: 'block', fontSize: 11, fontWeight: 500, color: '#5C6B8A',
+  textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8,
+};
+
 export default function AdminProductsPage() {
   const router = useRouter();
   const [products, setProducts] = useState([]);
@@ -13,6 +52,10 @@ export default function AdminProductsPage() {
   const [uploading, setUploading] = useState(null);
   const [toast, setToast] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newCategory, setNewCategory] = useState('sofas');
+  const [adding, setAdding] = useState(false);
   const fileInputRef = useRef(null);
   const uploadingForRef = useRef(null);
 
@@ -36,6 +79,31 @@ export default function AdminProductsPage() {
     }
     load();
   }, [router]);
+
+  async function addProduct() {
+    if (!newName.trim()) return;
+    setAdding(true);
+    const supabase = createClient();
+
+    const existingSkus = new Set(products.map(p => p.sku));
+    const sku = generateSku(newName.trim(), newCategory, existingSkus);
+    const icon = CATEGORY_ICONS[newCategory] || '📦';
+
+    const { data, error } = await supabase
+      .from('products')
+      .insert({ name: newName.trim(), sku, category: newCategory, icon, is_active: true })
+      .select('id, name, sku, category, icon, image_url, is_active, product_configs(id)')
+      .single();
+
+    setAdding(false);
+    if (error) { showToast('Failed to add product — try again.'); return; }
+
+    setProducts(prev => [...prev, data]);
+    setShowAddModal(false);
+    setNewName('');
+    setNewCategory('sofas');
+    router.push(`/admin/products/${data.id}`);
+  }
 
   async function toggleActive(product) {
     const supabase = createClient();
@@ -85,6 +153,9 @@ export default function AdminProductsPage() {
 
   const filtered = categoryFilter === 'all' ? products : products.filter(p => p.category === categoryFilter);
   const categories = ['all', ...CATEGORY_ORDER.filter(c => products.some(p => p.category === c))];
+  const previewSku = newName.trim()
+    ? generateSku(newName.trim(), newCategory, new Set(products.map(p => p.sku)))
+    : null;
 
   if (loading) return (
     <div style={{ fontFamily: "'DM Sans', sans-serif", background: '#F5F0E8', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -105,7 +176,15 @@ export default function AdminProductsPage() {
       )}
 
       <div style={{ maxWidth: 860, margin: '0 auto', padding: '28px 24px' }}>
-        <div style={{ fontFamily: 'Georgia,serif', fontSize: 26, fontWeight: 600, color: '#1B2354', marginBottom: 6 }}>Products</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+          <div style={{ fontFamily: 'Georgia,serif', fontSize: 26, fontWeight: 600, color: '#1B2354' }}>Products</div>
+          <button
+            onClick={() => setShowAddModal(true)}
+            style={{ background: '#1B2354', color: '#FDFAF4', border: 'none', padding: '9px 18px', borderRadius: 8, fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0 }}
+          >
+            + Add Product
+          </button>
+        </div>
         <div style={{ fontSize: 13, color: '#5C6B8A', marginBottom: 24 }}>Click an image to replace it. Click a product to manage its configurations and prices.</div>
 
         {/* Category filter */}
@@ -132,7 +211,6 @@ export default function AdminProductsPage() {
                 background: '#FDFAF4', border: '1px solid rgba(27,35,84,0.15)', borderRadius: 12,
                 padding: 16, opacity: product.is_active ? 1 : 0.55,
               }}>
-                {/* Row 1: thumbnail + name/SKU */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 12 }}>
                   <div
                     onClick={() => !isUploading && triggerUpload(product)}
@@ -158,7 +236,6 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
 
-                {/* Row 2: meta + actions */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span style={{ fontSize: 12, color: '#5C6B8A' }}>
@@ -192,6 +269,53 @@ export default function AdminProductsPage() {
           })}
         </div>
       </div>
+
+      {/* Add Product Modal */}
+      {showAddModal && (
+        <div onClick={() => setShowAddModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(13,21,51,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200, padding: 20 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: '#FDFAF4', borderRadius: 16, width: '100%', maxWidth: 440, padding: 32 }}>
+            <div style={{ fontFamily: 'Georgia,serif', fontSize: 22, fontWeight: 600, color: '#1B2354', marginBottom: 4 }}>Add Product</div>
+            <div style={{ fontSize: 13, color: '#5C6B8A', marginBottom: 24 }}>SKU is generated automatically from the name.</div>
+
+            <div style={{ marginBottom: 20 }}>
+              <label style={labelStyle}>Product Name <span style={{ color: '#C4924A' }}>*</span></label>
+              <input
+                type="text"
+                value={newName}
+                onChange={e => setNewName(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addProduct()}
+                placeholder="e.g. Oris, Haven, Cloud Nine…"
+                autoFocus
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ marginBottom: 24 }}>
+              <label style={labelStyle}>Category <span style={{ color: '#C4924A' }}>*</span></label>
+              <select value={newCategory} onChange={e => setNewCategory(e.target.value)} style={inputStyle}>
+                {CATEGORY_ORDER.map(c => (
+                  <option key={c} value={c} style={{ textTransform: 'capitalize' }}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
+                ))}
+              </select>
+            </div>
+
+            {previewSku && (
+              <div style={{ background: '#F5F0E8', borderRadius: 8, padding: '10px 14px', marginBottom: 24, fontSize: 13 }}>
+                SKU will be: <strong style={{ color: '#1B2354', fontFamily: 'monospace' }}>{previewSku}</strong>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => setShowAddModal(false)} style={{ flex: 1, padding: 11, border: '1px solid rgba(27,35,84,0.3)', background: 'none', borderRadius: 8, fontFamily: 'inherit', fontSize: 14, cursor: 'pointer', color: '#5C6B8A' }}>
+                Cancel
+              </button>
+              <button onClick={addProduct} disabled={!newName.trim() || adding} style={{ flex: 2, padding: 11, border: 'none', borderRadius: 8, fontFamily: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer', background: newName.trim() ? '#1B2354' : '#ccc', color: '#FDFAF4', opacity: adding ? 0.7 : 1 }}>
+                {adding ? 'Creating…' : 'Create & Add Configs →'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

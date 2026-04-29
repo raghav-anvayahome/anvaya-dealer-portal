@@ -7,6 +7,7 @@ const NAV = [
   { label: 'Catalog',         path: '/catalog' },
   { label: 'My Orders',       path: '/orders' },
   { label: 'Custom Requests', path: '/custom-requests' },
+  { label: 'Profile',         path: '/profile' },
 ];
 
 export default function DealerHeader({ cartCount, onCartClick }) {

@@ -2,13 +2,15 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { fetchCatalog, fmt } from '@/lib/catalog';
-import { S } from '@/lib/styles';
+import { fetchCatalog, getConfigSubcat } from '@/lib/catalog';
+import CatalogProductCard from '@/components/CatalogProductCard';
+import AdminHeader from '@/components/AdminHeader';
 import ConfigureModal from '@/components/ConfigureModal';
 
 export default function AdminCatalogPage() {
   const router = useRouter();
   const [currentCat, setCurrentCat] = useState('sofas');
+  const [sofaSubcat, setSofaSubcat] = useState('all');
   const [cart, setCart] = useState([]);
   const [modalProduct, setModalProduct] = useState(null);
   const [catalog, setCatalog] = useState(null);
@@ -42,82 +44,87 @@ export default function AdminCatalogPage() {
   }
 
   if (!catalog) return (
-    <div style={{ ...S.body, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>
+    <div style={{ fontFamily: "'DM Sans', sans-serif", background: '#F5F0E8', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ color: '#5C6B8A', fontSize: 14 }}>Loading…</div>
     </div>
   );
 
   return (
-    <div style={S.body}>
-      {/* Admin header */}
-      <div style={S.header}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={S.logo}>Anvaya <span style={S.logoSpan}>Home</span></div>
-          <span style={{ fontSize: 12, background: '#1B2354', color: '#FDFAF4', padding: '3px 10px', borderRadius: 20 }}>Admin</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button onClick={() => router.push('/admin/cart')} style={{ ...S.btn, display: 'flex', alignItems: 'center', gap: 8 }}>
-            Cart
-            <span style={{ background: '#C4924A', borderRadius: 10, padding: '1px 7px', fontSize: 11 }}>
-              {cartCount}
-            </span>
-          </button>
-          <button onClick={() => router.push('/admin/orders')} style={S.btnOutline}>← Orders</button>
-        </div>
-      </div>
+    <div style={{ fontFamily: "'DM Sans', sans-serif", background: '#F5F0E8', minHeight: '100vh', color: '#0D1533' }}>
+      <AdminHeader />
+
+      <style>{`
+        .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        @media (max-width: 1100px) { .cat-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 860px)  { .cat-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; } }
+        @media (max-width: 500px)  { .cat-grid { grid-template-columns: repeat(1, 1fr); } }
+      `}</style>
 
       <div style={{ display: 'flex', flex: 1 }}>
         {/* Sidebar */}
         <div style={{ width: 200, background: '#FDFAF4', borderRight: '1px solid rgba(27,35,84,0.15)', padding: '20px 0', minHeight: 'calc(100vh - 56px)', flexShrink: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', color: '#5C6B8A', padding: '0 20px 12px', textTransform: 'uppercase' }}>Categories</div>
           {Object.entries(catalog).map(([key, cat]) => (
-            <div key={key} onClick={() => setCurrentCat(key)} style={{
-              padding: '10px 20px', cursor: 'pointer', fontSize: 13,
-              borderLeft: `3px solid ${currentCat === key ? '#C4924A' : 'transparent'}`,
-              background: currentCat === key ? '#F5F0E8' : 'none',
-              color: currentCat === key ? '#1B2354' : '#5C6B8A',
-              fontWeight: currentCat === key ? 500 : 400,
-            }}>
-              {cat.heading}
+            <div key={key}>
+              <div onClick={() => { setCurrentCat(key); setSofaSubcat('all'); }} style={{
+                padding: '10px 20px', cursor: 'pointer', fontSize: 13,
+                borderLeft: `3px solid ${currentCat === key ? '#C4924A' : 'transparent'}`,
+                background: currentCat === key ? '#F5F0E8' : 'none',
+                color: currentCat === key ? '#1B2354' : '#5C6B8A',
+                fontWeight: currentCat === key ? 500 : 400,
+              }}>
+                {cat.heading}
+              </div>
+              {key === 'sofas' && currentCat === 'sofas' && (
+                <div style={{ paddingBottom: 4 }}>
+                  {['all', 'Sofa Sets', 'Recliners', 'Sectional Sofas', 'L Type Sofas', 'Luxury Sofas'].map(sub => (
+                    <div key={sub} onClick={() => setSofaSubcat(sub)} style={{
+                      padding: '7px 20px 7px 32px', cursor: 'pointer', fontSize: 12,
+                      color: sofaSubcat === sub ? '#C4924A' : '#5C6B8A',
+                      fontWeight: sofaSubcat === sub ? 500 : 400,
+                      background: sofaSubcat === sub ? '#FDF6EE' : 'none',
+                    }}>
+                      {sub === 'all' ? 'All Sofas' : sub}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
 
         {/* Product grid */}
         <div style={{ flex: 1, padding: 24, overflowY: 'auto' }}>
-          <div style={{ fontFamily: 'Georgia,serif', fontSize: 26, fontWeight: 600, color: '#1B2354', marginBottom: 4 }}>
-            {catalog[currentCat]?.heading}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
+            <div style={{ fontFamily: 'Georgia,serif', fontSize: 26, fontWeight: 600, color: '#1B2354' }}>
+              {catalog[currentCat]?.heading}
+            </div>
+            {cartCount > 0 && (
+              <button onClick={() => router.push('/admin/cart')} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#1B2354', color: '#FDFAF4', border: 'none', padding: '8px 16px', borderRadius: 8, fontFamily: 'inherit', fontSize: 13, fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}>
+                View Cart
+                <span style={{ background: '#C4924A', borderRadius: 10, padding: '1px 7px', fontSize: 11 }}>{cartCount}</span>
+              </button>
+            )}
           </div>
           <div style={{ fontSize: 13, color: '#5C6B8A', marginBottom: 20 }}>
             {catalog[currentCat]?.desc}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 16 }}>
-            {(catalog[currentCat]?.products || []).map(p => (
-              <div key={p.sku} onClick={() => setModalProduct(p)} style={{ ...S.card, cursor: 'pointer', padding: 0, overflow: 'hidden' }}>
-                <div style={{ height: 140, background: '#F5F0E8', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {p.image_url
-                    ? <img src={p.image_url} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : <span style={{ fontSize: 52 }}>{p.icon}</span>
-                  }
-                </div>
-                <div style={{ padding: '14px 16px' }}>
-                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 18, fontWeight: 600, color: '#1B2354' }}>{p.name}</div>
-                  <div style={{ fontSize: 11, color: '#5C6B8A', marginBottom: 8 }}>{p.sku}</div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 10 }}>
-                    {p.configs.slice(0, 3).map(c => (
-                      <span key={c.name} style={{ fontSize: 10, padding: '2px 8px', background: '#F5F0E8', borderRadius: 20, color: '#5C6B8A' }}>{c.name}</span>
-                    ))}
-                    {p.configs.length > 3 && (
-                      <span style={{ fontSize: 10, padding: '2px 8px', background: '#F5F0E8', borderRadius: 20, color: '#5C6B8A' }}>+{p.configs.length - 3}</span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 15, fontWeight: 500, color: '#1B2354' }}>
-                    From {fmt(p.price)} <span style={{ fontSize: 11, fontWeight: 400, color: '#5C6B8A' }}>/ unit</span>
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="cat-grid">
+            {(catalog[currentCat]?.products || [])
+              .filter(p => currentCat !== 'sofas' || sofaSubcat === 'all' || p.configs.some(c => getConfigSubcat(c.name) === sofaSubcat))
+              .map(p => {
+                const filteredProduct = (currentCat === 'sofas' && sofaSubcat !== 'all')
+                  ? { ...p, configs: p.configs.filter(c => getConfigSubcat(c.name) === sofaSubcat) }
+                  : p;
+                return (
+                  <CatalogProductCard
+                    key={p.sku}
+                    product={filteredProduct}
+                    onClick={() => setModalProduct(filteredProduct)}
+                  />
+                );
+          })}
           </div>
         </div>
       </div>

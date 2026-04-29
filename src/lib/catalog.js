@@ -1,5 +1,21 @@
 export const roundDown100 = (n) => Math.floor(n / 100) * 100;
 
+const SOFA_SUBCAT_RULES = [
+  { subcat: 'L Type Sofas',    keywords: ['l type', 'l-type'] },
+  { subcat: 'Recliners',       keywords: ['recliner'] },
+  { subcat: 'Sectional Sofas', keywords: ['sectional'] },
+  { subcat: 'Luxury Sofas',    keywords: ['luxury'] },
+  { subcat: 'Sofa Sets',       keywords: ['set'] },
+];
+
+export function getConfigSubcat(configName) {
+  const lower = configName.toLowerCase();
+  for (const rule of SOFA_SUBCAT_RULES) {
+    if (rule.keywords.some(k => lower.includes(k))) return rule.subcat;
+  }
+  return null;
+}
+
 
 export const FABRICS = [
   { name: 'Ivory Linen', code: 'LN-101', color: '#F5F0E8', category: 'Linen' },

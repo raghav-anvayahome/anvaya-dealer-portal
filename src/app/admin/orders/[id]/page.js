@@ -211,6 +211,17 @@ export default function AdminOrderDetailPage() {
             </div>
           ))}
           <div style={{ borderTop: '1px solid rgba(27,35,84,0.15)', paddingTop: 12, marginTop: 4 }}>
+            {order.additional_discount_amt > 0 && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#5C6B8A', marginBottom: 8 }}>
+                  <span>Subtotal</span><span>₹{order.subtotal.toLocaleString('en-IN')}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#C4924A', marginBottom: 10 }}>
+                  <span>Additional discount ({order.additional_discount_pct}%)</span>
+                  <span>− ₹{order.additional_discount_amt.toLocaleString('en-IN')}</span>
+                </div>
+              </>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 500, color: '#1B2354' }}>
               <span>Total</span><span>₹{order.total.toLocaleString('en-IN')}</span>
             </div>

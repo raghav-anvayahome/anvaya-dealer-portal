@@ -19,6 +19,7 @@ export default function ProductDetailPage({ params }) {
   const [configOptions, setConfigOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
+  const [isStaff, setIsStaff] = useState(false);
   const [newOptionName, setNewOptionName] = useState('');
   const [addingOption, setAddingOption] = useState(false);
 
@@ -28,8 +29,9 @@ export default function ProductDetailPage({ params }) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push('/'); return; }
 
-      const { data: adminCheck } = await supabase.from('admins').select('user_id').eq('user_id', user.id).single();
+      const { data: adminCheck } = await supabase.from('admins').select('user_id, role').eq('user_id', user.id).single();
       if (!adminCheck) { router.push('/catalog'); return; }
+      if (adminCheck.role === 'staff') setIsStaff(true);
 
       const [{ data: prod }, { data: cfgs }, { data: options, error: optionsErr }] = await Promise.all([
         supabase.from('products').select('id, name, sku, category, icon, image_url').eq('id', id).single(),
@@ -240,36 +242,40 @@ export default function ProductDetailPage({ params }) {
                   />
                 </div>
 
-                <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                  {cfg.dirty && (
+                {!isStaff && (
+                  <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                    {cfg.dirty && (
+                      <button
+                        onClick={() => saveConfig(i)}
+                        disabled={cfg.saving || !cfg.name}
+                        style={{ background: '#1B2354', color: '#FDFAF4', border: 'none', padding: '6px 12px', borderRadius: 6, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', opacity: cfg.saving ? 0.7 : 1 }}
+                      >
+                        {cfg.saving ? '…' : 'Save'}
+                      </button>
+                    )}
                     <button
-                      onClick={() => saveConfig(i)}
-                      disabled={cfg.saving || !cfg.name}
-                      style={{ background: '#1B2354', color: '#FDFAF4', border: 'none', padding: '6px 12px', borderRadius: 6, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', opacity: cfg.saving ? 0.7 : 1 }}
+                      onClick={() => deleteConfig(i)}
+                      style={{ background: 'none', border: '1px solid rgba(27,35,84,0.2)', borderRadius: 6, fontSize: 13, width: 30, height: 30, cursor: 'pointer', color: '#8090B0', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                     >
-                      {cfg.saving ? '…' : 'Save'}
+                      ×
                     </button>
-                  )}
-                  <button
-                    onClick={() => deleteConfig(i)}
-                    style={{ background: 'none', border: '1px solid rgba(27,35,84,0.2)', borderRadius: 6, fontSize: 13, width: 30, height: 30, cursor: 'pointer', color: '#8090B0', fontFamily: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    ×
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
 
         {/* Add config button */}
-        <button
-          onClick={addConfig}
-          disabled={availableOptions.length === 0}
-          style={{ marginTop: 12, width: '100%', padding: 12, border: '1.5px dashed rgba(27,35,84,0.3)', borderRadius: 10, background: 'none', cursor: availableOptions.length === 0 ? 'not-allowed' : 'pointer', fontSize: 13, color: availableOptions.length === 0 ? '#B8AFA6' : '#5C6B8A', fontFamily: 'inherit' }}
-        >
-          {availableOptions.length === 0 ? 'All library options already added' : '+ Add Configuration'}
-        </button>
+        {!isStaff && (
+          <button
+            onClick={addConfig}
+            disabled={availableOptions.length === 0}
+            style={{ marginTop: 12, width: '100%', padding: 12, border: '1.5px dashed rgba(27,35,84,0.3)', borderRadius: 10, background: 'none', cursor: availableOptions.length === 0 ? 'not-allowed' : 'pointer', fontSize: 13, color: availableOptions.length === 0 ? '#B8AFA6' : '#5C6B8A', fontFamily: 'inherit' }}
+          >
+            {availableOptions.length === 0 ? 'All library options already added' : '+ Add Configuration'}
+          </button>
+        )}
 
         {/* Configuration library */}
         <div style={{ marginTop: 24, padding: '20px', background: '#F5F0E8', borderRadius: 10 }}>
@@ -277,24 +283,26 @@ export default function ProductDetailPage({ params }) {
             Configuration Library
           </div>
           <div style={{ fontSize: 12, color: '#8090B0', marginBottom: 14 }}>
-            Add a new option here before you can assign it to a product. This is shared across all products.
+            {isStaff ? 'Configuration options shared across all products.' : 'Add a new option here before you can assign it to a product. This is shared across all products.'}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              value={newOptionName}
-              onChange={e => setNewOptionName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && addToLibrary()}
-              placeholder="e.g. 2+Lounger, 1R Motorized…"
-              style={{ ...inputStyle, flex: 1, fontSize: 13 }}
-            />
-            <button
-              onClick={addToLibrary}
-              disabled={!newOptionName.trim() || addingOption}
-              style={{ background: '#1B2354', color: '#FDFAF4', border: 'none', padding: '8px 18px', borderRadius: 8, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', opacity: (!newOptionName.trim() || addingOption) ? 0.6 : 1, whiteSpace: 'nowrap' }}
-            >
-              {addingOption ? '…' : 'Add to Library'}
-            </button>
-          </div>
+          {!isStaff && (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                value={newOptionName}
+                onChange={e => setNewOptionName(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && addToLibrary()}
+                placeholder="e.g. 2+Lounger, 1R Motorized…"
+                style={{ ...inputStyle, flex: 1, fontSize: 13 }}
+              />
+              <button
+                onClick={addToLibrary}
+                disabled={!newOptionName.trim() || addingOption}
+                style={{ background: '#1B2354', color: '#FDFAF4', border: 'none', padding: '8px 18px', borderRadius: 8, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', opacity: (!newOptionName.trim() || addingOption) ? 0.6 : 1, whiteSpace: 'nowrap' }}
+              >
+                {addingOption ? '…' : 'Add to Library'}
+              </button>
+            </div>
+          )}
           {configOptions.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
               {configOptions.map(o => (

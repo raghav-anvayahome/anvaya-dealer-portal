@@ -128,21 +128,42 @@ export default function CartPage() {
                   <div style={{ fontSize: 12, color: '#5C6B8A' }}>{item.sku}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 16, fontWeight: 500, color: '#1B2354', marginBottom: 4 }}>{fmt(item.lineTotal)}</div>
+                  <div style={{ fontSize: 16, fontWeight: 500, color: '#1B2354' }}>{fmt(item.lineTotal)}</div>
+                  {(() => {
+                    const listPrice = item.configs?.find(c => c.name === item.config)?.listPrice;
+                    const listTotal = listPrice ? listPrice * item.qty : null;
+                    return listTotal && listTotal > item.lineTotal ? (
+                      <div style={{ fontSize: 12, color: '#5C6B8A', textDecoration: 'line-through', marginTop: 2 }}>{fmt(listTotal)}</div>
+                    ) : null;
+                  })()}
                   <button onClick={() => removeItem(i)} style={{ background: 'none', border: 'none', color: '#5C6B8A', cursor: 'pointer', fontSize: 16, padding: 4 }}>✕</button>
                 </div>
               </div>
             ))}
 
             {/* Order summary */}
-            <div style={{ background: '#FDFAF4', border: '1px solid rgba(27,35,84,0.15)', borderRadius: 12, padding: 20, marginTop: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, fontWeight: 500, color: '#1B2354' }}>
-                <span>Order Total</span><span>{fmt(total)}</span>
-              </div>
-              {dealerProfile?.transport_included && (
-                <div style={{ fontSize: 11, color: '#3B6D11', marginTop: 8 }}>Transport included in all prices</div>
-              )}
-            </div>
+            {(() => {
+              const listTotal = cart.reduce((s, item) => {
+                const lp = item.configs?.find(c => c.name === item.config)?.listPrice;
+                return s + (lp ? lp * item.qty : item.price * item.qty);
+              }, 0);
+              const savings = listTotal - total;
+              return (
+                <div style={{ background: '#FDFAF4', border: '1px solid rgba(27,35,84,0.15)', borderRadius: 12, padding: 20, marginTop: 16 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, fontWeight: 500, color: '#1B2354' }}>
+                    <span>Order Total</span><span>{fmt(total)}</span>
+                  </div>
+                  {savings > 0 && (
+                    <div style={{ fontSize: 12, color: '#3B6D11', fontWeight: 500, marginTop: 8 }}>
+                      You save {fmt(savings)} on this order
+                    </div>
+                  )}
+                  {dealerProfile?.transport_included && (
+                    <div style={{ fontSize: 11, color: '#3B6D11', marginTop: 6 }}>Transport included in all prices</div>
+                  )}
+                </div>
+              );
+            })()}
 
             {error && (
               <div style={{ fontSize: 13, color: '#B91C1C', background: '#FEE2E2', borderRadius: 8, padding: '12px 14px', marginTop: 12 }}>

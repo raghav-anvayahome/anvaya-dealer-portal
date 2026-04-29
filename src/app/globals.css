@@ -20,3 +20,9 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Shared catalog product grid */
+.cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+@media (max-width: 1100px) { .cat-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 860px)  { .cat-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; } }
+@media (max-width: 500px)  { .cat-grid { grid-template-columns: repeat(1, 1fr); } }

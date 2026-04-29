@@ -38,20 +38,15 @@ export default function AdminOrdersPage() {
       const orderList = data || [];
       setOrders(orderList);
 
-      const seen = new Set();
-      const dealerList = [];
-      for (const o of orderList) {
-        if (!seen.has(o.dealer_id)) {
-          seen.add(o.dealer_id);
-          const { data: profile } = await supabase
-            .from('dealers')
-            .select('business_name')
-            .eq('id', o.dealer_id)
-            .single();
-          dealerList.push({ id: o.dealer_id, name: profile?.business_name || `Dealer …${o.dealer_id.slice(-6)}` });
-        }
+      const dealerIds = [...new Set(orderList.map(o => o.dealer_id))];
+      if (dealerIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from('dealers')
+          .select('id, business_name')
+          .in('id', dealerIds);
+        const nameMap = Object.fromEntries((profiles || []).map(d => [d.id, d.business_name]));
+        setDealers(dealerIds.map(id => ({ id, name: nameMap[id] || `Dealer …${id.slice(-6)}` })));
       }
-      setDealers(dealerList);
       setLoading(false);
     }
     load();

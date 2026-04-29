@@ -2,7 +2,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { fetchCatalog, fmt } from '@/lib/catalog';
+import { fetchCatalog, getConfigSubcat } from '@/lib/catalog';
+import CatalogProductCard from '@/components/CatalogProductCard';
 import ConfigureModal from '@/components/ConfigureModal';
 import DealerHeader from '@/components/DealerHeader';
 
@@ -22,6 +23,9 @@ export default function CatalogPage() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push('/'); return; }
+
+      const { data: adminCheck } = await supabase.from('admins').select('user_id').eq('user_id', user.id).single();
+      if (adminCheck) { router.push('/admin/orders'); return; }
 
       setCatalog(await fetchCatalog(supabase, user.id));
 
@@ -60,10 +64,7 @@ export default function CatalogPage() {
         .cat-mobile-nav { display: none; }
         .cat-content  { flex: 1; min-width: 0; padding: 24px; overflow-y: auto; }
         .cat-grid     { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-
-        @media (max-width: 1100px) {
-          .cat-grid { grid-template-columns: repeat(3, 1fr); }
-        }
+        @media (max-width: 1100px) { .cat-grid { grid-template-columns: repeat(3, 1fr); } }
         @media (max-width: 860px) {
           .cat-sidebar    { display: none; }
           .cat-mobile-nav { display: block; background: #FDFAF4; border-bottom: 1px solid rgba(27,35,84,0.12); padding: 0 16px; }
@@ -71,8 +72,8 @@ export default function CatalogPage() {
           .cat-grid       { grid-template-columns: repeat(2, 1fr); gap: 14px; }
         }
         @media (max-width: 500px) {
-          .cat-grid { grid-template-columns: repeat(1, 1fr); }
           .cat-content { padding: 12px; }
+          .cat-grid    { grid-template-columns: repeat(1, 1fr); }
         }
       `}</style>
 
@@ -160,37 +161,21 @@ export default function CatalogPage() {
           </div>
 
           <div className="cat-grid">
-            {(catalog[currentCat]?.products || []).map(p => (
-              <div key={p.sku} onClick={() => setModalProduct(p)} style={{
-                background: '#FDFAF4', border: '1px solid rgba(27,35,84,0.15)', borderRadius: 12,
-                cursor: 'pointer', padding: 0, overflow: 'hidden',
-              }}>
-                <div style={{ height: 220, background: '#F5F0E8', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {p.image_url
-                    ? <img src={p.image_url} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : <span style={{ fontSize: 64 }}>{p.icon}</span>
-                  }
-                </div>
-                <div style={{ padding: '16px 18px' }}>
-                  <div style={{ fontFamily: 'Georgia,serif', fontSize: 17, fontWeight: 600, color: '#1B2354', marginBottom: 4 }}>{p.name}</div>
-                  <div style={{ fontSize: 11, color: '#5C6B8A', marginBottom: 10 }}>{p.sku}</div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 12 }}>
-                    {p.configs.slice(0, 3).map(c => (
-                      <span key={c.name} style={{ fontSize: 10, padding: '3px 9px', background: '#F5F0E8', borderRadius: 20, color: '#5C6B8A' }}>{c.name}</span>
-                    ))}
-                    {p.configs.length > 3 && (
-                      <span style={{ fontSize: 10, padding: '3px 9px', background: '#F5F0E8', borderRadius: 20, color: '#5C6B8A' }}>+{p.configs.length - 3}</span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 15, fontWeight: 600, color: '#1B2354' }}>
-                    From {fmt(p.price)}
-                  </div>
-                  {p.discountPct > 0 && (
-                    <div style={{ fontSize: 11, color: '#3B6D11', marginTop: 6, fontWeight: 500 }}>{Math.round(p.discountPct * 100)}% off list price</div>
-                  )}
-                </div>
-              </div>
-            ))}
+            {(catalog[currentCat]?.products || [])
+              .filter(p => currentCat !== 'sofas' || sofaSubcat === 'all' || p.configs.some(c => getConfigSubcat(c.name) === sofaSubcat))
+              .map(p => {
+                const filteredProduct = (currentCat === 'sofas' && sofaSubcat !== 'all')
+                  ? { ...p, configs: p.configs.filter(c => getConfigSubcat(c.name) === sofaSubcat) }
+                  : p;
+                return (
+                  <CatalogProductCard
+                    key={p.sku}
+                    product={filteredProduct}
+                    onClick={() => setModalProduct(filteredProduct)}
+                    showDiscount
+                  />
+                );
+          })}
           </div>
         </div>
       </div>
